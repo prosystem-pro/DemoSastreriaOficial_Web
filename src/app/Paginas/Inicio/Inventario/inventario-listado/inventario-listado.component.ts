@@ -14,7 +14,7 @@ import { FormsModule } from '@angular/forms';
 })
 export class InventarioListadoComponent implements OnInit {
   ultimoTap = 0;
-
+  private estaArrastrandoHorizontal: boolean | null = null;
   InventarioOriginal: any[] = [];
   InventarioFiltrado: any[] = [];
 
@@ -138,37 +138,71 @@ export class InventarioListadoComponent implements OnInit {
   }
 
   IniciarArrastre(event: any, index: number) {
-    if (this.MostrandoEliminados) return; // no permitir eliminar en eliminados
-    event.preventDefault();
-    const startX = event.type.startsWith('touch') ? event.touches[0].clientX : event.clientX;
+    if (this.MostrandoEliminados) return;
+
+    const esToque = event.type.startsWith('touch');
+    const puntoInicio = esToque ? event.touches[0] : event;
+    const startX = puntoInicio.clientX;
+    const startY = puntoInicio.clientY;
     const content = event.currentTarget;
+    this.estaArrastrandoHorizontal = null;
 
     const mover = (moveEvent: any) => {
-      const clientX = moveEvent.type.startsWith('touch') ? moveEvent.touches[0].clientX : moveEvent.clientX;
-      let dx = clientX - startX;
-      if (dx < 0) dx = 0;
-      if (dx > 80) dx = 80;
-      content.style.transform = `translateX(${dx}px)`;
+      const puntoActual = moveEvent.type.startsWith('touch')
+        ? moveEvent.touches[0]
+        : moveEvent;
+      const clientX = puntoActual.clientX;
+      const clientY = puntoActual.clientY;
+
+      const dx = clientX - startX;
+      const dy = clientY - startY;
+
+      if (this.estaArrastrandoHorizontal === null) {
+        if (Math.abs(dy) > Math.abs(dx) || Math.abs(dy) > 8) {
+          this.estaArrastrandoHorizontal = false;
+          return;
+        }
+        if (Math.abs(dx) > 5) {
+          this.estaArrastrandoHorizontal = true;
+        }
+      }
+
+      if (this.estaArrastrandoHorizontal === false) return;
+
+      if (this.estaArrastrandoHorizontal === true) {
+        let valorDx = dx;
+        if (valorDx < 0) valorDx = 0;
+        if (valorDx > 80) valorDx = 80;
+        content.style.transform = `translateX(${valorDx}px)`;
+        moveEvent.preventDefault();
+      }
     };
 
     const soltar = () => {
-      const transformX = parseInt(content.style.transform.replace('translateX(', '').replace('px)', '')) || 0;
-      content.style.transform = `translateX(0)`;
-      if (transformX > 60) {
-        const producto = this.InventarioFiltrado[index].Producto;
-        // USAR ALERTA DE CONFIRMACIÓN
-        this.alertaServicio.Confirmacion(
-          'Confirmar eliminación',
-          `¿Desea eliminar el producto "${producto}"?`,
-          'Eliminar',
-          'Cancelar'
-        ).then(confirmed => {
-          if (confirmed) {
-            this.ConfirmarEliminar(index);
-          }
-        });
+      if (this.estaArrastrandoHorizontal === true) {
+        const transformX = parseInt(
+          content.style.transform.replace('translateX(', '').replace('px)', '')
+        ) || 0;
+        content.style.transform = `translateX(0)`;
+
+        if (transformX > 60) {
+          const producto = this.InventarioFiltrado[index].Producto;
+          this.alertaServicio.Confirmacion(
+            'Confirmar eliminación',
+            `¿Desea eliminar el producto "${producto}"?`,
+            'Eliminar',
+            'Cancelar'
+          ).then(confirmed => {
+            if (confirmed) {
+              this.ConfirmarEliminar(index);
+            }
+          });
+        }
+      } else {
+        content.style.transform = `translateX(0)`;
       }
 
+      this.estaArrastrandoHorizontal = null;
       window.removeEventListener('mousemove', mover);
       window.removeEventListener('mouseup', soltar);
       window.removeEventListener('touchmove', mover);
