@@ -1524,7 +1524,6 @@ export class PedidoGestionComponent {
 
       next: (resp: any) => {
 
-
         if (this.Modo === 'CREAR') {
 
           codigoPedidoCreado = resp?.data?.CodigoPedido;
@@ -1581,7 +1580,6 @@ export class PedidoGestionComponent {
       },
 
       error: (err) => {
-
         const tipo = err?.error?.tipo;
 
         const mensaje =
